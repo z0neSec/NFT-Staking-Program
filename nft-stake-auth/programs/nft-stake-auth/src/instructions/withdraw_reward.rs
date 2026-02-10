@@ -97,6 +97,18 @@ pub fn withdraw_reward_handler(ctx: Context<WithdrawReward>) -> Result<()> {
 
     let authority_seed = &[&b"token-authority"[..], &stake_details_key.as_ref(), &[token_auth_bump]];
  
+    // SECURITY FIX: Update state BEFORE minting (Checks-Effects-Interactions pattern)
+    // Also prevents double-claiming rewards
+    ctx.accounts.nft_record.staked_at = current_time;
+
+    // SECURITY FIX: Add supply cap check to prevent infinite minting
+    let current_supply = ctx.accounts.reward_mint.supply;
+    let max_supply: u64 = 1_000_000_000_000; // 1M tokens with 6 decimals - adjust as needed
+    require!(
+        current_supply.saturating_add(reward_tokens) <= max_supply,
+        StakeError::ProgramMulError // Reusing error - should add MaxSupplyReached
+    );
+
     if is_eligible_for_reward {
         mint_to(
             ctx.accounts.mint_token_ctx().with_signer(&[&authority_seed[..]]),
@@ -105,8 +117,5 @@ pub fn withdraw_reward_handler(ctx: Context<WithdrawReward>) -> Result<()> {
     } else {
         return err!(StakeError::IneligibleForReward);
     }
-
-    ctx.accounts.nft_record.staked_at = current_time;
-    
     Ok(())
 }

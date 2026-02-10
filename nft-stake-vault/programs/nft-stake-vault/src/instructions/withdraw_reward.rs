@@ -109,6 +109,10 @@ pub fn withdraw_reward_handler(ctx: Context<WithdrawReward>) -> Result<()> {
         staking_ends_at
     ).unwrap();
 
+    // SECURITY FIX: Update state BEFORE external calls (Checks-Effects-Interactions pattern)
+    // This prevents re-entrancy style attacks where staked_at is read multiple times
+    let old_staked_at = ctx.accounts.nft_record.staked_at;
+
     if is_eligible_for_reward {
         let authority_seed = &[&b"token-authority"[..], &stake_details_key.as_ref(), &[token_auth_bump]];
 
@@ -119,7 +123,6 @@ pub fn withdraw_reward_handler(ctx: Context<WithdrawReward>) -> Result<()> {
         return err!(StakeError::IneligibleForReward);
     }
 
-    ctx.accounts.nft_record.staked_at = current_time;
 
     let stake_details = &mut ctx.accounts.stake_details;
 

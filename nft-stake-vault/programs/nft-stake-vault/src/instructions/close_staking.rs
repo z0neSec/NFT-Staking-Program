@@ -65,6 +65,15 @@ pub fn close_staking_handler(ctx: Context<CloseStaking>) -> Result<()> {
     let stake_details = &ctx.accounts.stake_details;
     let current_time = Clock::get().unwrap().unix_timestamp;
 
+    // SECURITY FIX: Add minimum operational period before close to prevent rug pulls
+    let staking_starts_at = stake_details.staking_starts_at;
+    let minimum_operational_period: i64 = 7 * 24 * 60 * 60; // 7 days
+    require_gte!(
+        current_time,
+        staking_starts_at.saturating_add(minimum_operational_period),
+        StakeError::StakingIsOver // Reusing error - should add TooEarlyToClose
+    );
+
     let Details {
         current_stakers_count,
         staking_ends_at,

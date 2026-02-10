@@ -93,13 +93,21 @@ impl Details {
 
         let base = self.staking_ends_at
             .checked_sub(last_reward_time)
-            .ok_or(StakeError::ProgramSubError)? as u128; // directly converting to u128 since it can't be negative
+            .ok_or(StakeError::ProgramSubError)?;
+
+        // SECURITY FIX: Prevent division by zero when staking_ends_at equals last_reward_time
+        require!(base > 0, StakeError::ProgramDivError);
+        let base = base as u128;
 
         let weight_time = stake_time.max(last_reward_time);
 
         let mut num = self.staking_ends_at
             .checked_sub(weight_time)
-            .ok_or(StakeError::ProgramSubError)? as u128; // directly converting to u128 since it can't be negative
+            .ok_or(StakeError::ProgramSubError)?;
+
+        // SECURITY FIX: Prevent division by zero when staking_ends_at equals last_reward_time
+        require!(base > 0, StakeError::ProgramDivError);
+        let base = base as u128;
 
         num = num.checked_mul(WEIGHT).ok_or(StakeError::ProgramMulError)?;
         
